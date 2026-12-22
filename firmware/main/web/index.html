@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP AdBlock</title>
+<style>
+:root{--bg:#0f1216;--panel:#171b21;--line:#252b33;--txt:#e6e9ee;--mut:#8b94a3;--ok:#3fb27f;--bad:#e5534b;--warn:#d29922;--acc:#4c8dff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #3fb27f33}
+.dot.off{background:var(--bad);box-shadow:0 0 0 3px #e5534b33}.dot.pause{background:var(--warn);box-shadow:0 0 0 3px #d2992233}
+#state{color:var(--mut)}
+.sp{flex:1}
+button,select,input{font:inherit;color:var(--txt);background:#20262e;border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+button{cursor:pointer}button:hover{border-color:#3a4350}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{border-color:#5a2a2a;color:#ff8f88}
+main{max-width:1200px;margin:0 auto;padding:20px;display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--mut);font-size:12px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h2{font-size:13px;font-weight:600;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:12px}
+td.d{white-space:normal;word-break:break-all}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px}
+.t0{background:#1d2a3d;color:#8fb6ff}.t1{background:#3a1d1d;color:#ff8f88}.t2{background:#1d3a2b;color:#7ee2ad}.t3{background:#262a31;color:#aab}.t4{background:#3a311d;color:#f0c674}
+.bar{height:6px;border-radius:3px;background:#262c35;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut)}
+.scroll{max-height:460px;overflow:auto}
+.chip{display:inline-flex;gap:6px;align-items:center;background:#20262e;border:1px solid var(--line);border-radius:99px;padding:3px 4px 3px 10px;margin:3px}
+.chip button{padding:0 7px;border-radius:99px;border:0;background:#2b323c}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20262e;border:1px solid var(--line);padding:10px 16px;border-radius:10px;opacity:0;transition:.2s}
+#toast.on{opacity:1}
+a.x{color:var(--mut);cursor:pointer;text-decoration:none;font-size:12px}a.x:hover{color:var(--txt)}
+</style>
+</head>
+<body>
+<header>
+  <div class="dot" id="dot"></div><h1>ESP AdBlock</h1><span id="state">carregando…</span>
+  <span class="sp"></span>
+  <select id="pauseSel"><option value="5">Pausar 5 min</option><option value="30">Pausar 30 min</option><option value="60">Pausar 1 h</option></select>
+  <button id="pauseBtn">Pausar</button>
+  <button id="toggleBtn"></button>
+</header>
+<main>
+  <section class="kpis">
+    <div class="kpi"><span>Consultas</span><b id="k_total">–</b></div>
+    <div class="kpi"><span>Bloqueadas</span><b id="k_blocked" style="color:var(--bad)">–</b></div>
+    <div class="kpi"><span>% bloqueado</span><b id="k_pct">–</b></div>
+    <div class="kpi"><span>Respondidas do cache</span><b id="k_cached">–</b></div>
+    <div class="kpi"><span>Latência média upstream</span><b id="k_lat">–</b></div>
+    <div class="kpi"><span>Domínios na lista</span><b id="k_list">–</b></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Consultas recentes <span class="sp"></span>
+        <select id="filter"><option value="all">todas</option><option value="1">só bloqueadas</option><option value="0">só liberadas</option></select>
+        <input id="search" placeholder="filtrar domínio/IP" style="width:150px">
+      </h2>
+      <div class="scroll"><table><thead><tr><th>há</th><th>domínio</th><th>aparelho</th><th>status</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+    </div>
+    <div style="display:grid;gap:16px;align-content:start">
+      <div class="card"><h2>Mais bloqueados</h2><table><tbody id="topb"></tbody></table></div>
+      <div class="card"><h2>Aparelhos</h2><table><thead><tr><th>IP</th><th>consultas</th><th>bloq.</th></tr></thead><tbody id="clients"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Testar domínio</h2>
+      <div class="row"><input id="chk" placeholder="ex.: doubleclick.net" style="flex:1"><button id="chkBtn">Testar</button></div>
+      <p id="chkOut" class="mut"></p>
+      <h2 style="margin-top:16px">Liberados (allowlist)</h2>
+      <div class="row"><input id="allowIn" placeholder="domínio que quebrou (ex.: exemplo.com)" style="flex:1"><button class="pri" id="allowBtn">Liberar</button></div>
+      <div id="allow" style="margin-top:8px"></div>
+      <p class="mut" style="font-size:12px">YouTube, Google Video, WhatsApp e serviços Samsung já vêm liberados para não quebrar.</p>
+    </div>
+    <div class="card">
+      <h2>Sistema</h2>
+      <table><tbody id="sys"></tbody></table>
+      <h2 style="margin-top:16px">Atualizar lista de bloqueio</h2>
+      <p class="mut" style="font-size:12px;margin-top:0">Gere com <code>build_blocklist.py</code> no PC e envie o <code>blocklist.bin</code>.</p>
+      <div class="row"><input type="file" id="file" accept=".bin"><button id="upBtn">Enviar</button></div>
+      <div class="row" style="margin-top:14px">
+        <button data-a="flush">Limpar cache</button><button data-a="reset_stats">Zerar estatísticas</button>
+        <button data-a="reboot">Reiniciar</button><button class="danger" id="wifiReset">Trocar Wi-Fi</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const ST=['encaminhada','bloqueada','liberada','cache','falhou'];
+const QT={1:'A',28:'AAAA',5:'CNAME',12:'PTR',15:'MX',16:'TXT',33:'SRV',65:'HTTPS',64:'SVCB'};
+let last=null;
+const fmt=n=>n.toLocaleString('pt-BR');
+const ago=s=>s<60?s+'s':s<3600?Math.floor(s/60)+'min':Math.floor(s/3600)+'h';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2500)}
+async function post(url,data){
+  const r=await fetch(url,{method:'POST',headers:{'X-AdBlock':'1','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data)});
+  if(!r.ok)throw new Error(await r.text());return r.json();
+}
+async function refresh(){
+  try{
+    const d=await (await fetch('/api/stats')).json();last=d;render(d);
+  }catch(e){$('state').textContent='sem conexão com o ESP';$('dot').className='dot off'}
+}
+function render(d){
+  $('dot').className='dot'+(!d.enabled?' off':d.paused?' pause':'');
+  $('state').textContent=!d.enabled?'bloqueio desligado':d.paused?`pausado (${ago(d.paused)} restantes)`:'protegendo a rede';
+  $('toggleBtn').textContent=d.enabled?'Desligar':'Ligar';
+  $('toggleBtn').className=d.enabled?'danger':'pri';
+  $('pauseBtn').textContent=d.paused?'Retomar':'Pausar';
+  $('k_total').textContent=fmt(d.total);
+  $('k_blocked').textContent=fmt(d.blocked);
+  $('k_pct').textContent=d.total?(100*d.blocked/d.total).toFixed(1)+'%':'–';
+  $('k_cached').textContent=fmt(d.cached);
+  $('k_lat').textContent=d.avg_ms+' ms';
+  $('k_list').textContent=fmt(d.list_count);
+  renderLog();
+  const max=d.top_blocked.reduce((m,x)=>Math.max(m,x[1]),1);
+  $('topb').innerHTML=d.top_blocked.sort((a,b)=>b[1]-a[1]).slice(0,15).map(([n,c])=>
+    `<tr><td class="d">${esc(n)}<div class="bar"><i style="width:${100*c/max}%"></i></div></td><td style="text-align:right">${fmt(c)}</td><td><a class="x" data-allow="${esc(n)}">liberar</a></td></tr>`).join('')||'<tr><td class="mut">nada ainda</td></tr>';
+  $('clients').innerHTML=d.clients.sort((a,b)=>b.total-a.total).map(c=>
+    `<tr><td>${c.ip}</td><td>${fmt(c.total)}</td><td>${(100*c.blocked/c.total).toFixed(0)}%</td></tr>`).join('');
+  const used=8+6*d.list_count;
+  $('sys').innerHTML=[
+    ['IP do ESP (use como DNS)',`<b>${d.ip}</b>`],['Sinal Wi-Fi',d.rssi+' dBm'],['Ligado há',ago(d.uptime)],
+    ['Memória livre',`${(d.heap/1024).toFixed(0)} KB (mín. ${(d.heap_min/1024).toFixed(0)} KB)`],
+    ['Cache DNS',d.cache_entries+' nomes'],['Flash da lista',`${(used/1048576).toFixed(2)} / ${(d.list_capacity/1048576).toFixed(2)} MB`],
+    ['Falhas upstream',fmt(d.failed)]].map(([a,b])=>`<tr><td class="mut">${a}</td><td>${b}</td></tr>`).join('');
+}
+function renderLog(){
+  if(!last)return;const f=$('filter').value,q=$('search').value.trim().toLowerCase();
+  $('log').innerHTML=last.log.filter(l=>(f==='all'||(f==='1'?l.s===1:l.s!==1))&&(!q||l.d.includes(q)||l.c.includes(q))).map(l=>
+    `<tr><td class="mut">${ago(last.uptime-l.t)}</td><td class="d">${esc(l.d)} <span class="mut">${QT[l.q]||l.q}</span></td><td class="mut">${l.c}</td>`+
+    `<td><span class="tag t${l.s}">${ST[l.s]}</span>${l.ms?` <span class="mut">${l.ms}ms</span>`:''}</td>`+
+    `<td>${l.s===1?`<a class="x" data-allow="${esc(l.d)}">liberar</a>`:''}</td></tr>`).join('');
+}
+async function loadAllow(){
+  const a=await (await fetch('/api/allow')).json();
+  $('allow').innerHTML=a.map(d=>`<span class="chip">${esc(d)}<button data-rm="${esc(d)}">×</button></span>`).join('')||'<span class="mut">nenhum</span>';
+}
+async function allow(d){try{await post('/api/allow',{domain:d});toast(d+' liberado');loadAllow()}catch(e){toast('Erro: '+e.message)}}
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.dataset.allow){allow(t.dataset.allow)}
+  if(t.dataset.rm){await post('/api/allow',{domain:t.dataset.rm,op:'remove'});loadAllow()}
+  if(t.dataset.a){if(t.dataset.a==='reboot'&&!confirm('Reiniciar o ESP?'))return;await post('/api/control',{action:t.dataset.a});toast('feito');refresh()}
+});
+$('allowBtn').onclick=()=>{const v=$('allowIn').value.trim();if(v){allow(v);$('allowIn').value=''}};
+$('pauseBtn').onclick=async()=>{await post('/api/control',last&&last.paused?{action:'resume'}:{action:'pause',minutes:$('pauseSel').value});refresh()};
+$('toggleBtn').onclick=async()=>{await post('/api/control',{action:last&&last.enabled?'disable':'enable'});refresh()};
+$('filter').onchange=renderLog;$('search').oninput=renderLog;
+$('chkBtn').onclick=async()=>{
+  const r=await fetch('/api/check?domain='+encodeURIComponent($('chk').value.trim()));
+  if(!r.ok){$('chkOut').textContent='domínio inválido';return}
+  const d=await r.json();
+  $('chkOut').innerHTML=d.blocked?`<b style="color:var(--bad)">Bloqueado</b> (regra: ${esc(d.match)})`:d.in_list?`Na lista (${esc(d.match)}), mas <b style="color:var(--ok)">liberado</b> pela allowlist`:`<b style="color:var(--ok)">Liberado</b>`;
+};
+$('upBtn').onclick=async()=>{
+  const f=$('file').files[0];if(!f){toast('Escolha o blocklist.bin');return}
+  $('upBtn').disabled=true;toast('Gravando na flash… (até ~30 s)');
+  try{const r=await fetch('/api/blocklist',{method:'POST',headers:{'X-AdBlock':'1','Content-Type':'application/octet-stream'},body:f});
+    if(!r.ok)throw new Error(await r.text());const d=await r.json();toast(fmt(d.count)+' domínios carregados');refresh()}
+  catch(e){toast('Erro: '+e.message)}finally{$('upBtn').disabled=false}
+};
+$('wifiReset').onclick=async()=>{if(confirm('Apagar o Wi-Fi salvo? O ESP volta para a rede de configuração "ESP-AdBlock-Setup".')){await post('/api/wifi/reset',{});toast('reiniciando…')}};
+refresh();loadAllow();setInterval(refresh,3000);
+</script>
+</body>
+</html>

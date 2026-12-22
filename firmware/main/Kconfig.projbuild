@@ -1,0 +1,46 @@
+menu "ESP AdBlock"
+
+config ADBLOCK_HOSTNAME
+    string "Nome na rede (mDNS: <nome>.local)"
+    default "adblock"
+
+config ADBLOCK_WIFI_SSID
+    string "Wi-Fi SSID padrão (opcional; vazio = configurar pelo portal)"
+    default ""
+
+config ADBLOCK_WIFI_PASSWORD
+    string "Wi-Fi senha padrão (opcional)"
+    default ""
+
+config ADBLOCK_SETUP_AP_PASSWORD
+    string "Senha da rede de configuração ESP-AdBlock-Setup (mín. 8)"
+    default "adblock-setup"
+
+config ADBLOCK_UPSTREAM_DNS1
+    string "DNS upstream primário"
+    default "1.1.1.1"
+
+config ADBLOCK_UPSTREAM_DNS2
+    string "DNS upstream secundário"
+    default "9.9.9.9"
+
+config ADBLOCK_STATIC_IP
+    bool "Usar IP fixo (senão use reserva DHCP no modem)"
+    default n
+
+config ADBLOCK_IP
+    string "IP fixo"
+    depends on ADBLOCK_STATIC_IP
+    default "192.168.1.53"
+
+config ADBLOCK_GATEWAY
+    string "Gateway (IP do modem)"
+    depends on ADBLOCK_STATIC_IP
+    default "192.168.1.1"
+
+config ADBLOCK_NETMASK
+    string "Máscara"
+    depends on ADBLOCK_STATIC_IP
+    default "255.255.255.0"
+
+endmenu
