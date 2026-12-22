@@ -1,6 +1,6 @@
 # ESP AdBlock
 
-Um ESP32 que bloqueia anúncios e rastreadores para a rede da casa inteira. Ele funciona como servidor DNS: celulares, TVs e computadores perguntam a ele o endereço de cada site, e os domínios de anúncio recebem uma resposta vazia.
+Um ESP32 que barra anúncios e rastreadores na rede de casa. Ele vira o servidor DNS: quando um celular ou uma TV pergunta o endereço de um domínio de anúncio, o ESP32 responde `0.0.0.0` e o anúncio não carrega.
 
 *An ESP32 DNS server that blocks ads and trackers for a whole home network, with a local web dashboard.*
 
@@ -12,19 +12,17 @@ flowchart LR
     B -->|não conhece| E[1.1.1.1 ou 9.9.9.9]
 ```
 
-## O desafio
+## Como 208 mil domínios cabem em um ESP32
 
-A lista tem cerca de 208 mil domínios, e o ESP32 tem pouca RAM. Guardar os nomes em memória não era viável.
+Os nomes em texto não caberiam na RAM. Então cada domínio vira um hash FNV-1a de 48 bits, que ocupa 6 bytes, e a lista inteira fica com 1,2 MB em uma partição da flash.
 
-- **Lista compacta:** cada domínio vira um hash FNV-1a de 48 bits, com 6 bytes. A lista inteira ocupa 1,2 MB.
-- **Busca direto na flash:** a partição é mapeada em memória e percorrida por busca binária, em cerca de 18 comparações por nome.
-- **Subdomínios:** para `a.b.ads.com`, o firmware também testa `b.ads.com` e `ads.com`.
-- **Cache:** 128 respostas, respeitando o TTL até o máximo de 1 hora.
-- **Servidor reserva:** se 1.1.1.1 não responder em 1,2 s, a consulta vai para 9.9.9.9.
+O firmware mapeia essa partição em memória e faz busca binária direto nela, com cerca de 18 comparações por nome. Para `a.b.ads.com`, ele também testa `b.ads.com` e `ads.com`.
+
+O que não está na lista vai para o 1.1.1.1. Se ele não responder em 1,2 s, a consulta segue para o 9.9.9.9. As últimas 128 respostas ficam em cache, por no máximo 1 hora.
 
 ## Painel
 
-Em `http://adblock.local` dá para ver as consultas ao vivo, os domínios mais bloqueados e os aparelhos da rede. Também dá para liberar um domínio, pausar o bloqueio e atualizar a lista.
+O painel fica em `http://adblock.local` e mostra as consultas ao vivo, os domínios mais bloqueados e os aparelhos da rede. Se o bloqueio quebrar algum site, libere o domínio ou pause o filtro por lá.
 
 ## Como usar
 
@@ -52,7 +50,7 @@ Para atualizar a lista sem regravar o firmware:
 python build_blocklist.py blocklist.bin --upload http://adblock.local
 ```
 
-## Limitações
+## O que ele não pega
 
 - Não bloqueia anúncios do YouTube, Instagram, Facebook ou TikTok, que vêm dos mesmos servidores do conteúdo.
 - Aparelhos com DNS privado ou DNS seguro ligado ignoram o filtro.
@@ -60,7 +58,7 @@ python build_blocklist.py blocklist.bin --upload http://adblock.local
 - Hashes de 48 bits podem colidir, embora seja raro. Nesse caso, libere o domínio pelo painel.
 - O painel não tem senha. Use só em uma rede de confiança.
 
-## Organização
+## Onde está cada coisa
 
 | Arquivo | Função |
 |---|---|
