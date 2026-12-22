@@ -4,6 +4,10 @@ Um ESP32 que barra anúncios e rastreadores na rede de casa. Ele vira o servidor
 
 *An ESP32 DNS server that blocks ads and trackers for a whole home network, with a local web dashboard.*
 
+![Painel do ESP AdBlock](imagens/painel.png)
+
+*Painel do firmware aberto com dados de exemplo.*
+
 ```mermaid
 flowchart LR
     A[Celular, TV ou PC] -->|consulta DNS| B{ESP32}
